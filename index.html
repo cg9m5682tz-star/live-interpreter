@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Live Interpreter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --bg: #0c1220;
+      --panel: #151e2f;
+      --panel-raised: #1a2639;
+      --line: #2b3a51;
+      --text: #f2f6fc;
+      --muted: #9cabc0;
+      --accent: #76e4cf;
+      --accent-strong: #32c8ae;
+      --purple: #b6a2ff;
+      --danger: #ff9a9a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 0%, #1b3853 0, transparent 34rem),
+        radial-gradient(ellipse at 100% 20%, #28234a 0, transparent 30rem),
+        var(--bg);
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .shell { max-width: 1240px; margin: 0 auto; padding: 38px 28px 64px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 38px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 750; letter-spacing: .02em; }
+    .brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; color: #0d1c28; background: var(--accent); font-weight: 900; }
+    .top-note { color: var(--muted); font-size: 13px; }
+    .hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.04; letter-spacing: -.055em; }
+    .intro { max-width: 660px; margin: 14px 0 0; color: var(--muted); font-size: 17px; }
+    .privacy { max-width: 220px; color: var(--muted); font-size: 12px; text-align: right; }
+    .card { border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); box-shadow: 0 18px 70px #00000024; }
+    .editor { padding: 22px; margin-bottom: 20px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+    .section-kicker { color: var(--muted); font-size: 12px; }
+    .setup-notice { padding: 12px 14px; margin: 14px 0; border: 1px solid #6b5930; border-radius: 10px; color: #f4dda1; background: #312a1d; font-size: 12px; }
+    .setup-notice[hidden] { display: none; }
+    .language-grid, .edit-grid, .viewer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    .field label { display: block; margin-bottom: 8px; color: #d7e1ef; font-size: 13px; font-weight: 700; }
+    select {
+      display: block; width: 100%; min-height: 44px; padding: 0 12px;
+      border: 1px solid var(--line); border-radius: 10px;
+      color: var(--text); background: #0e1726;
+    }
+    textarea {
+      display: block; width: 100%; min-height: 132px; padding: 14px;
+      border: 1px solid var(--line); border-radius: 12px; resize: vertical;
+      color: var(--text); background: #0e1726;
+    }
+    textarea::placeholder { color: #73839c; }
+    .field-note { min-height: 19px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+    .editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .translation-service-note { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+    .translation-service-note a { color: var(--accent); }
+    .consent-row { display: flex; align-items: flex-start; gap: 9px; margin-top: 10px; color: #d7e1ef; font-size: 12px; }
+    .consent-row input { margin-top: 4px; accent-color: var(--accent-strong); }
+    .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: #202c41; font-weight: 700; }
+    .button:hover:not(:disabled) { background: #2a3952; }
+    .button.primary { border-color: var(--accent); color: #08251f; background: var(--accent); }
+    .button.primary:hover:not(:disabled) { background: #a0f4e3; }
+    .button.ghost { background: transparent; }
+    .helper { color: var(--muted); font-size: 12px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; margin: 20px 0; }
+    .controls-left { display: flex; flex: 1 1 330px; align-items: center; gap: 12px; }
+    .speed-label { min-width: 130px; font-size: 13px; font-weight: 700; }
+    .speed-value { display: inline-block; min-width: 38px; color: var(--accent); font-variant-numeric: tabular-nums; }
+    input[type="range"] { flex: 1; min-width: 100px; accent-color: var(--accent-strong); }
+    .controls-actions { display: flex; align-items: center; gap: 8px; }
+    .progress-wrap { display: flex; flex: 1 1 100%; align-items: center; gap: 10px; }
+    progress { width: 100%; height: 6px; overflow: hidden; border: 0; border-radius: 99px; appearance: none; background: #2a3649; }
+    progress::-webkit-progress-bar { background: #2a3649; }
+    progress::-webkit-progress-value { border-radius: 99px; background: linear-gradient(90deg, var(--accent-strong), var(--purple)); }
+    progress::-moz-progress-bar { border-radius: 99px; background: linear-gradient(90deg, var(--accent-strong), var(--purple)); }
+    #progress-label { min-width: 76px; color: var(--muted); font-size: 11px; text-align: right; }
+    .status { min-height: 22px; margin: 0 2px 8px; color: var(--muted); font-size: 12px; }
+    .status.error { color: var(--danger); }
+    .viewer-grid { align-items: start; }
+    .viewer { min-height: 310px; padding: 20px; }
+    .viewer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .language { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .live-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 11px; font-weight: 700; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .passage { min-height: 220px; padding: 24px 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: clamp(1.25rem, 2.6vw, 1.8rem); line-height: 1.55; }
+    .translation-view .passage { color: #d9d2ff; }
+    .placeholder { color: #728198 !important; }
+    .flow-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 24px 0 10px; }
+    .flow-list { display: grid; gap: 8px; }
+    .flow-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid transparent; border-radius: 12px; color: var(--muted); background: #131d2b99; font-size: 13px; }
+    .flow-row[aria-current="true"] { border-color: #3aa991; color: var(--text); background: #173a3a; }
+    .flow-index { color: var(--accent); font-size: 11px; font-weight: 800; }
+    .flow-cell { overflow-wrap: anywhere; }
+    .empty-flow { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
+    .footer { margin-top: 32px; color: #8290a4; font-size: 11px; text-align: center; }
+    @media (max-width: 760px) {
+      .shell { padding: 24px 16px 48px; }
+      .topbar { margin-bottom: 26px; }
+      .hero { align-items: start; flex-direction: column; }
+      .privacy { max-width: none; text-align: left; }
+      .language-grid, .edit-grid, .viewer-grid { grid-template-columns: 1fr; }
+      .editor { padding: 16px; }
+      .editor-footer { align-items: start; flex-direction: column; }
+      .flow-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px; font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">LI</span><span>LIVE INTERPRETER</span></div>
+      <div class="top-note">A focused workspace for spoken-word translation</div>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Stay with the speaker</p>
+        <h1 id="page-title">Read the meaning<br>at your own pace.</h1>
+        <p class="intro">Keep source and translated paragraphs in sync. Choose a reading speed and follow the document flow without losing your place.</p>
+      </div>
+      <p class="privacy">Your text stays in this browser on this device. This demo does not send documents to a translation service.</p>
+    </section>
+
+    <section class="card editor" aria-labelledby="script-title">
+      <div class="section-heading">
+        <h2 id="script-title">Prepare your script</h2>
+        <span class="section-kicker">Separate paragraphs with a blank line</span>
+      </div>
+      <div class="language-grid">
+        <div class="field">
+          <label for="source-language">Source language</label>
+          <select id="source-language">
+            <option value="AUTO">Auto-detect</option>
+            <option value="ar">Arabic</option>
+            <option value="bn">Bengali</option>
+            <option value="bg">Bulgarian</option>
+            <option value="ca">Catalan</option>
+            <option value="zh-Hans">Chinese (Simplified)</option>
+            <option value="zh-Hant">Chinese (Traditional)</option>
+            <option value="hr">Croatian</option>
+            <option value="cs">Czech</option>
+            <option value="da">Danish</option>
+            <option value="nl">Dutch</option>
+            <option value="en">English</option>
+            <option value="et">Estonian</option>
+            <option value="fi">Finnish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="el">Greek</option>
+            <option value="he">Hebrew</option>
+            <option value="hi">Hindi</option>
+            <option value="hu">Hungarian</option>
+            <option value="id">Indonesian</option>
+            <option value="it">Italian</option>
+            <option value="ja">Japanese</option>
+            <option value="ko">Korean</option>
+            <option value="lv">Latvian</option>
+            <option value="lt">Lithuanian</option>
+            <option value="ms">Malay</option>
+            <option value="nb">Norwegian</option>
+            <option value="fa">Persian</option>
+            <option value="pl">Polish</option>
+            <option value="pt-BR">Portuguese (Brazil)</option>
+            <option value="pt-PT">Portuguese (Portugal)</option>
+            <option value="ro">Romanian</option>
+            <option value="ru">Russian</option>
+            <option value="sr">Serbian</option>
+            <option value="sk">Slovak</option>
+            <option value="sl">Slovenian</option>
+            <option value="es">Spanish</option>
+            <option value="sv">Swedish</option>
+            <option value="sw">Swahili</option>
+            <option value="fil">Filipino</option>
+            <option value="th">Thai</option>
+            <option value="tr">Turkish</option>
+            <option value="uk">Ukrainian</option>
+            <option value="ur">Urdu</option>
+            <option value="vi">Vietnamese</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="target-language">Translation language</label>
+          <select id="target-language">
+            <option value="ar">Arabic</option>
+            <option value="bn">Bengali</option>
+            <option value="bg">Bulgarian</option>
+            <option value="ca">Catalan</option>
+            <option value="zh-Hans">Chinese (Simplified)</option>
+            <option value="zh-Hant">Chinese (Traditional)</option>
+            <option value="hr">Croatian</option>
+            <option value="cs">Czech</option>
+            <option value="da">Danish</option>
+            <option value="nl">Dutch</option>
+            <option value="en">English</option>
+            <option value="et">Estonian</option>
+            <option value="fi">Finnish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="el">Greek</option>
+            <option value="he">Hebrew</option>
+            <option value="hi">Hindi</option>
+            <option value="hu">Hungarian</option>
+            <option value="id">Indonesian</option>
+            <option value="it">Italian</option>
+            <option value="ja">Japanese</option>
+            <option value="ko">Korean</option>
+            <option value="lv">Latvian</option>
+            <option value="lt">Lithuanian</option>
+            <option value="ms">Malay</option>
+            <option value="nb">Norwegian</option>
+            <option value="fa">Persian</option>
+            <option value="pl">Polish</option>
+            <option value="pt-BR">Portuguese (Brazil)</option>
+            <option value="pt-PT">Portuguese (Portugal)</option>
+            <option value="ro">Romanian</option>
+            <option value="ru">Russian</option>
+            <option value="sr">Serbian</option>
+            <option value="sk">Slovak</option>
+            <option value="sl">Slovenian</option>
+            <option value="es">Spanish</option>
+            <option value="sv">Swedish</option>
+            <option value="sw">Swahili</option>
+            <option value="fil">Filipino</option>
+            <option value="th">Thai</option>
+            <option value="tr">Turkish</option>
+            <option value="uk">Ukrainian</option>
+            <option value="ur">Urdu</option>
+            <option value="vi">Vietnamese</option>
+          </select>
+        </div>
+      </div>
+      <div class="setup-notice" id="translation-setup" role="status">
+        Language choices are above. Automatic translation needs this site deployed to Vercel with a DeepL API Free key stored as <code>DEEPL_AUTH_KEY</code>.
+      </div>
+      <div class="edit-grid">
+        <div class="field">
+          <label for="source-input">Source text</label>
+          <textarea id="source-input" placeholder="Paste text from Google Docs here…"></textarea>
+          <div class="field-note">Copy the original text from your document.</div>
+        </div>
+        <div class="field">
+          <label for="translation-input">Translation</label>
+          <textarea id="translation-input" placeholder="Paste or type the translated paragraphs in the same order…"></textarea>
+          <div class="field-note">Paste a translation or generate one after the DeepL API is configured.</div>
+        </div>
+      </div>
+      <div class="editor-footer">
+        <div class="editor-actions">
+          <button class="button primary" id="load-button" type="button">Load script</button>
+          <button class="button" id="translate-button" type="button" disabled>Translate with DeepL</button>
+        </div>
+        <span class="helper">Align each translated paragraph with its source paragraph.</span>
+      </div>
+      <p class="translation-service-note">Automatic translation uses DeepL API Free. Your source text is sent to DeepL only when you click Translate. Free-plan data handling may differ from paid plans; do not send confidential text unless your policies allow it. <a href="https://www.deepl.com/pro-api" target="_blank" rel="noopener noreferrer">Get a free API key</a> and review <a href="https://www.deepl.com/privacy" target="_blank" rel="noopener noreferrer">DeepL's privacy terms</a>.</p>
+      <label class="consent-row" for="translation-consent">
+        <input id="translation-consent" type="checkbox">
+        <span>I agree to send the loaded source paragraphs to DeepL for translation.</span>
+      </label>
+    </section>
+
+    <section class="card controls" aria-label="Reading pace controls">
+      <div class="controls-left">
+        <label class="speed-label" for="speed">Following speed</label>
+        <input id="speed" type="range" min="40" max="300" step="5" value="130">
+        <output class="speed-value" id="speed-value" for="speed">130</output>
+        <span class="helper">WPM</span>
+      </div>
+      <div class="controls-actions">
+        <button class="button primary" id="play-button" type="button" disabled>Start</button>
+        <button class="button ghost" id="reset-button" type="button" disabled>Restart</button>
+      </div>
+      <div class="progress-wrap">
+        <progress id="progress" max="100" value="0" aria-label="Document reading progress"></progress>
+        <span id="progress-label">0 / 0</span>
+      </div>
+    </section>
+    <p class="status" id="status" role="status" aria-live="polite">Load a source script to begin.</p>
+
+    <section class="viewer-grid" aria-label="Synchronized reading view">
+      <article class="card viewer" aria-labelledby="source-heading">
+        <div class="viewer-head"><h2 class="language" id="source-heading">Source · English</h2><span class="live-badge"><span class="live-dot" aria-hidden="true"></span>FOLLOWING</span></div>
+        <div class="passage placeholder" id="source-current">Your current source paragraph will appear here.</div>
+      </article>
+      <article class="card viewer translation-view" aria-labelledby="translation-heading">
+        <div class="viewer-head"><h2 class="language" id="translation-heading">Translation · Spanish</h2><span class="section-kicker" id="segment-label">Waiting for script</span></div>
+        <div class="passage placeholder" id="translation-current">The matching translation will appear here.</div>
+      </article>
+    </section>
+
+    <section aria-labelledby="flow-title">
+      <div class="flow-heading">
+        <h2 id="flow-title">Document flow</h2>
+        <span class="section-kicker">The active paragraph follows your selected speed</span>
+      </div>
+      <div class="flow-list" id="flow-list">
+        <div class="empty-flow">Load source and translated text to see the document flow.</div>
+      </div>
+    </section>
+    <footer class="footer">Live Interpreter · Local-first reading pace · DeepL API Free key required for automatic translation</footer>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "live-interpreter-site-v1";
+      const el = {
+        sourceLanguage: document.getElementById("source-language"),
+        targetLanguage: document.getElementById("target-language"),
+        setupNotice: document.getElementById("translation-setup"),
+        sourceHeading: document.getElementById("source-heading"),
+        translationHeading: document.getElementById("translation-heading"),
+        sourceInput: document.getElementById("source-input"),
+        translationInput: document.getElementById("translation-input"),
+        loadButton: document.getElementById("load-button"),
+        translateButton: document.getElementById("translate-button"),
+        consent: document.getElementById("translation-consent"),
+        speed: document.getElementById("speed"),
+        speedValue: document.getElementById("speed-value"),
+        playButton: document.getElementById("play-button"),
+        resetButton: document.getElementById("reset-button"),
+        progress: document.getElementById("progress"),
+        progressLabel: document.getElementById("progress-label"),
+        status: document.getElementById("status"),
+        sourceCurrent: document.getElementById("source-current"),
+        translationCurrent: document.getElementById("translation-current"),
+        segmentLabel: document.getElementById("segment-label"),
+        flowList: document.getElementById("flow-list"),
+      };
+      let state = { segments: [], speed: 130, index: 0, elapsed: 0, sourceLanguage: "en", targetLanguage: "es" };
+      let playing = false;
+      let storageAvailable = true;
+      let translationReady = false;
+      let translating = false;
+
+      function splitParagraphs(text) {
+        return text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+      }
+      function countWords(text) {
+        return text.trim() ? text.trim().split(/\s+/).length : 0;
+      }
+      function setStatus(message, isError = false) {
+        el.status.textContent = message;
+        el.status.classList.toggle("error", isError);
+      }
+      function updateTranslateButton() {
+        el.translateButton.disabled = !translationReady || !state.segments.length || !el.consent.checked || translating;
+        el.translateButton.textContent = translating ? "Translating..." : "Translate with DeepL";
+        el.loadButton.disabled = translating;
+        el.sourceLanguage.disabled = translating;
+        el.targetLanguage.disabled = translating;
+      }
+      function saveState() {
+        if (!storageAvailable) return;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+          storageAvailable = false;
+          setStatus("Could not save this session in browser storage: " + error.message, true);
+        }
+      }
+      function render() {
+        const total = state.segments.length;
+        const current = state.segments[state.index];
+        const sourceOption = Array.from(el.sourceLanguage.options).find((option) => option.value.toUpperCase() === state.sourceLanguage.toUpperCase());
+        const targetOption = Array.from(el.targetLanguage.options).find((option) => option.value.toUpperCase() === state.targetLanguage.toUpperCase());
+        if (sourceOption) el.sourceLanguage.value = sourceOption.value;
+        if (targetOption) el.targetLanguage.value = targetOption.value;
+        el.sourceHeading.textContent = `Source · ${el.sourceLanguage.selectedOptions[0]?.textContent || "Choose language"}`;
+        el.translationHeading.textContent = `Translation · ${el.targetLanguage.selectedOptions[0]?.textContent || "Choose language"}`;
+        el.speed.value = String(state.speed);
+        el.speedValue.value = String(state.speed);
+        el.playButton.disabled = total === 0;
+        el.resetButton.disabled = total === 0;
+        updateTranslateButton();
+        el.playButton.textContent = playing ? "Pause" : "Start";
+        el.progress.max = Math.max(total, 1);
+        el.progress.value = total ? state.index + 1 : 0;
+        el.progressLabel.textContent = total ? `${state.index + 1} / ${total}` : "0 / 0";
+        el.segmentLabel.textContent = current ? `Paragraph ${state.index + 1} of ${total}` : "Waiting for script";
+        el.sourceCurrent.textContent = current ? current.source : "Your current source paragraph will appear here.";
+        el.sourceCurrent.classList.toggle("placeholder", !current);
+        el.translationCurrent.textContent = current
+          ? (current.translation || "Translation not added yet.")
+          : "The matching translation will appear here.";
+        el.translationCurrent.classList.toggle("placeholder", !current || !current.translation);
+        el.flowList.replaceChildren();
+        if (!total) {
+          const empty = document.createElement("div");
+          empty.className = "empty-flow";
+          empty.textContent = "Load source and translated text to see the document flow.";
+          el.flowList.append(empty);
+          return;
+        }
+        state.segments.forEach((segment, index) => {
+          const row = document.createElement("div");
+          row.className = "flow-row";
+          row.setAttribute("aria-current", index === state.index ? "true" : "false");
+          const number = document.createElement("span");
+          number.className = "flow-index";
+          number.textContent = String(index + 1).padStart(2, "0");
+          const source = document.createElement("span");
+          source.className = "flow-cell";
+          source.textContent = segment.source;
+          const translation = document.createElement("span");
+          translation.className = "flow-cell";
+          translation.textContent = segment.translation || "Translation pending";
+          row.append(number, source, translation);
+          el.flowList.append(row);
+          if (index === state.index && playing) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+      }
+      function restoreState() {
+        let saved;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          saved = JSON.parse(raw);
+        } catch (error) {
+          storageAvailable = false;
+          setStatus("Saved session could not be read; stored data has not been replaced: " + error.message, true);
+          return;
+        }
+        const validLanguageCode = (code) => typeof code === "string" && (code === "AUTO" || /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(code));
+        const valid = saved && Array.isArray(saved.segments) &&
+          saved.segments.every((segment) => segment && typeof segment.source === "string" && typeof segment.translation === "string") &&
+          Number.isInteger(saved.speed) && saved.speed >= 40 && saved.speed <= 300 &&
+          Number.isInteger(saved.index) && saved.index >= 0 &&
+          Number.isFinite(saved.elapsed) && saved.elapsed >= 0 &&
+          (saved.sourceLanguage === undefined || validLanguageCode(saved.sourceLanguage)) &&
+          (saved.targetLanguage === undefined || validLanguageCode(saved.targetLanguage));
+        if (!valid) {
+          storageAvailable = false;
+          setStatus("Saved session has an unsupported format; stored data has not been replaced.", true);
+          return;
+        }
+        state = {
+          ...state,
+          ...saved,
+          sourceLanguage: saved.sourceLanguage || "en",
+          targetLanguage: saved.targetLanguage || "es",
+        };
+        if (state.segments.length) state.index = Math.min(state.index, state.segments.length - 1);
+        else state.index = 0;
+        el.sourceInput.value = state.segments.map((segment) => segment.source).join("\n\n");
+        el.translationInput.value = state.segments.map((segment) => segment.translation).join("\n\n");
+        setStatus("Restored your previous script from this browser.");
+      }
+
+      function chooseSupportedLanguage(languages, selected, fallback) {
+        const wanted = selected.toUpperCase();
+        return languages.find((item) => item.language === wanted)?.language ||
+          languages.find((item) => item.language.startsWith(`${wanted}-`))?.language ||
+          languages.find((item) => item.language === fallback)?.language ||
+          languages[0]?.language;
+      }
+      function populateLanguages(select, languages, selected, includeAutoDetect = false) {
+        const options = includeAutoDetect ? [new Option("Auto-detect", "AUTO")] : [];
+        for (const language of languages) options.push(new Option(language.name, language.language));
+        select.replaceChildren(...options);
+        if (includeAutoDetect && selected === "AUTO") {
+          select.value = "AUTO";
+          return "AUTO";
+        }
+        const supported = chooseSupportedLanguage(languages, selected, includeAutoDetect ? "EN" : "ES");
+        select.value = supported;
+        return supported;
+      }
+      async function loadSupportedLanguages() {
+        try {
+          const response = await fetch("/api/languages", { cache: "no-store" });
+          if (!response.headers.get("content-type")?.includes("application/json")) {
+            throw new Error("The translation API is not deployed. Deploy this site to Vercel and configure DEEPL_AUTH_KEY.");
+          }
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "DeepL is unavailable.");
+          if (!Array.isArray(result.source) || !Array.isArray(result.target) ||
+              result.source.length < 10 || result.target.length < 10 ||
+              !result.source.every((item) => item && typeof item.language === "string" && typeof item.name === "string") ||
+              !result.target.every((item) => item && typeof item.language === "string" && typeof item.name === "string")) {
+            throw new Error("DeepL returned an invalid language list.");
+          }
+          state.sourceLanguage = populateLanguages(el.sourceLanguage, result.source, state.sourceLanguage, true);
+          state.targetLanguage = populateLanguages(el.targetLanguage, result.target, state.targetLanguage);
+          translationReady = true;
+          el.setupNotice.hidden = true;
+          render();
+          if (!state.segments.length) setStatus("DeepL API Free is ready. Load text, consent, then choose Translate.");
+        } catch (error) {
+          translationReady = false;
+          el.setupNotice.hidden = false;
+          el.setupNotice.textContent = location.protocol === "file:"
+            ? "Language choices are above. This local file preview cannot call the translation API. Deploy to Vercel and add DEEPL_AUTH_KEY."
+            : `Language choices are above. Automatic translation is unavailable: ${error.message}`;
+          updateTranslateButton();
+          setStatus(location.protocol === "file:"
+            ? "Automatic translation is ready for Vercel, but this local file preview has no API. Deploy it and add DEEPL_AUTH_KEY."
+            : `Automatic translation is unavailable: ${error.message}`, true);
+        }
+      }
+      async function translateScript() {
+        if (!translationReady || !el.consent.checked || !state.segments.length) return;
+        if (state.sourceLanguage.toUpperCase() === state.targetLanguage.toUpperCase()) {
+          setStatus("Choose different source and translation languages.", true);
+          return;
+        }
+        const tooLong = state.segments.findIndex((segment) => segment.source.length > 30_000);
+        if (tooLong !== -1) {
+          setStatus(`Paragraph ${tooLong + 1} is too long. Split it into shorter paragraphs before translating.`, true);
+          return;
+        }
+
+        translating = true;
+        updateTranslateButton();
+        try {
+          const batches = [];
+          let batch = [];
+          const sourceLang = state.sourceLanguage.toUpperCase();
+          const targetLang = state.targetLanguage.toUpperCase();
+          for (const segment of state.segments) {
+            const candidate = [...batch, segment.source];
+            const request = { texts: candidate, sourceLang, targetLang };
+            const requestSize = new TextEncoder().encode(JSON.stringify(request)).length;
+            if (batch.length && (candidate.length > 35 || requestSize > 80_000)) {
+              batches.push(batch);
+              batch = [segment.source];
+            } else {
+              batch = candidate;
+            }
+            if (new TextEncoder().encode(JSON.stringify({ texts: batch, sourceLang, targetLang })).length > 80_000) {
+              throw new Error("A paragraph is too large to send in one translation request. Split it and try again.");
+            }
+          }
+          if (batch.length) batches.push(batch);
+
+          let start = 0;
+          for (const texts of batches) {
+            const batch = state.segments.slice(start, start + texts.length);
+            setStatus(`Translating paragraphs ${start + 1}-${start + batch.length} of ${state.segments.length}...`);
+            const response = await fetch("/api/translate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                texts,
+                sourceLang,
+                targetLang,
+              }),
+            });
+            if (!response.headers.get("content-type")?.includes("application/json")) {
+              throw new Error("The translation API is not deployed. Deploy this site to Vercel and configure DEEPL_AUTH_KEY.");
+            }
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Translation request failed.");
+            if (!Array.isArray(result.translations) || result.translations.length !== batch.length ||
+                !result.translations.every((item) => item && typeof item.text === "string")) {
+              throw new Error("The translation service returned an incomplete result.");
+            }
+            result.translations.forEach((item, index) => {
+              state.segments[start + index].translation = item.text;
+            });
+            el.translationInput.value = state.segments.map((segment) => segment.translation).join("\n\n");
+            render();
+            saveState();
+            start += batch.length;
+          }
+          setStatus("Translation complete. Review the result before using it.");
+        } catch (error) {
+          setStatus(`Translation failed: ${error.message}`, true);
+        } finally {
+          translating = false;
+          updateTranslateButton();
+        }
+      }
+
+      el.loadButton.addEventListener("click", () => {
+        const sources = splitParagraphs(el.sourceInput.value);
+        const translations = splitParagraphs(el.translationInput.value);
+        if (!sources.length) {
+          setStatus("Paste source text before loading the script.", true);
+          el.sourceInput.focus();
+          return;
+        }
+        if (translations.length && translations.length !== sources.length) {
+          setStatus("Source and translation must have the same number of paragraphs.", true);
+          el.translationInput.focus();
+          return;
+        }
+        state.segments = sources.map((source, index) => ({ source, translation: translations[index] || "" }));
+        state.index = 0;
+        state.elapsed = 0;
+        playing = false;
+        render();
+        saveState();
+        setStatus(`${sources.length} paragraph${sources.length === 1 ? "" : "s"} loaded. Choose a pace and start.`);
+      });
+      el.translateButton.addEventListener("click", translateScript);
+      el.consent.addEventListener("change", updateTranslateButton);
+      el.speed.addEventListener("input", () => {
+        state.speed = Number(el.speed.value);
+        el.speedValue.value = String(state.speed);
+        saveState();
+      });
+      el.sourceLanguage.addEventListener("change", () => {
+        state.sourceLanguage = el.sourceLanguage.value;
+        render();
+        saveState();
+      });
+      el.targetLanguage.addEventListener("change", () => {
+        state.targetLanguage = el.targetLanguage.value;
+        render();
+        saveState();
+      });
+      el.playButton.addEventListener("click", () => {
+        playing = !playing;
+        render();
+        setStatus(playing ? "Following the source text." : "Paused.");
+      });
+      el.resetButton.addEventListener("click", () => {
+        playing = false;
+        state.index = 0;
+        state.elapsed = 0;
+        render();
+        saveState();
+        setStatus("Reading position reset to the first paragraph.");
+      });
+      window.setInterval(() => {
+        if (!playing || !state.segments.length) return;
+        const current = state.segments[state.index];
+        const duration = Math.max(1000, countWords(current.source) / state.speed * 60_000);
+        state.elapsed += 250;
+        if (state.elapsed >= duration) {
+          state.elapsed = 0;
+          if (state.index < state.segments.length - 1) {
+            state.index += 1;
+            render();
+          } else {
+            playing = false;
+            render();
+            setStatus("Reached the end of the document.");
+          }
+          saveState();
+        }
+      }, 250);
+      window.setInterval(saveState, 5000);
+      restoreState();
+      render();
+      loadSupportedLanguages();
+    })();
+  </script>
+</body>
+</html>
