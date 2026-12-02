@@ -157,7 +157,7 @@
             <option value="cs">Czech</option>
             <option value="da">Danish</option>
             <option value="nl">Dutch</option>
-            <option value="en">English</option>
+            <option value="en" selected>English</option>
             <option value="et">Estonian</option>
             <option value="fi">Finnish</option>
             <option value="fr">French</option>
@@ -239,7 +239,7 @@
             <option value="fil">Filipino</option>
             <option value="th">Thai</option>
             <option value="tr">Turkish</option>
-            <option value="uk">Ukrainian</option>
+            <option value="uk" selected>Ukrainian</option>
             <option value="ur">Urdu</option>
             <option value="vi">Vietnamese</option>
           </select>
@@ -298,7 +298,7 @@
         <div class="passage placeholder" id="source-current">Your current source paragraph will appear here.</div>
       </article>
       <article class="card viewer translation-view" aria-labelledby="translation-heading">
-        <div class="viewer-head"><h2 class="language" id="translation-heading">Translation · Spanish</h2><span class="section-kicker" id="segment-label">Waiting for script</span></div>
+        <div class="viewer-head"><h2 class="language" id="translation-heading">Translation · Ukrainian</h2><span class="section-kicker" id="segment-label">Waiting for script</span></div>
         <div class="passage placeholder" id="translation-current">The matching translation will appear here.</div>
       </article>
     </section>
@@ -341,7 +341,7 @@
         segmentLabel: document.getElementById("segment-label"),
         flowList: document.getElementById("flow-list"),
       };
-      let state = { segments: [], speed: 130, index: 0, elapsed: 0, sourceLanguage: "en", targetLanguage: "es" };
+      let state = { segments: [], speed: 130, index: 0, elapsed: 0, sourceLanguage: "en", targetLanguage: "uk" };
       let playing = false;
       let storageAvailable = true;
       let translationReady = false;
@@ -452,7 +452,7 @@
           ...state,
           ...saved,
           sourceLanguage: saved.sourceLanguage || "en",
-          targetLanguage: saved.targetLanguage || "es",
+          targetLanguage: saved.targetLanguage || "uk",
         };
         if (state.segments.length) state.index = Math.min(state.index, state.segments.length - 1);
         else state.index = 0;
@@ -476,7 +476,7 @@
           select.value = "AUTO";
           return "AUTO";
         }
-        const supported = chooseSupportedLanguage(languages, selected, includeAutoDetect ? "EN" : "ES");
+        const supported = chooseSupportedLanguage(languages, selected, includeAutoDetect ? "EN" : "UK");
         select.value = supported;
         return supported;
       }
